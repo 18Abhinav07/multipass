@@ -131,6 +131,70 @@ jobs:
     if: needs.filter.outputs.cli-tests == 'true'
     uses: "./.github/workflows/cli-tests-ut.yml"
 
+  # Cancel the whole run as soon as any called workflow fails in merge queues
+  fail-fast-docs:
+    name: Fail fast (Docs)
+    needs: docs
+    if: &merge-queue-failure ${{ github.event_name == 'merge_group' && failure() }}
+    runs-on: ubuntu-slim
+    permissions: &cancel-permissions
+      actions: write
+    steps: &cancel-run
+      - name: Cancel the workflow run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.run_id }}
+          REPO: ${{ github.repository }}
+        run: gh run cancel "$RUN_ID" --repo "$REPO"
+
+  fail-fast-lint:
+    name: Fail fast (Lint)
+    needs: lint
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
+  fail-fast-linux:
+    name: Fail fast (Linux)
+    needs: linux
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
+  fail-fast-macos:
+    name: Fail fast (macOS)
+    needs: macos
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
+  fail-fast-windows:
+    name: Fail fast (Windows)
+    needs: windows
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
+  fail-fast-hooks:
+    name: Fail fast (Hooks)
+    needs: hooks
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
+  fail-fast-cli-tests-ut:
+    name: Fail fast (CLI test harness)
+    needs: cli-tests-ut
+    if: *merge-queue-failure
+    runs-on: ubuntu-slim
+    permissions: *cancel-permissions
+    steps: *cancel-run
+
   finalize:
     name: Finalize
     runs-on: ubuntu-slim
